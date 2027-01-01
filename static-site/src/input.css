@@ -958,6 +958,22 @@ img {
   border-radius: 12px;
 }
 
+.markdown-body figure {
+  margin-block: 1.5em;
+}
+
+.markdown-body figure img {
+  max-height: 36rem;
+}
+
+.markdown-body figcaption {
+  margin-top: 0.65em;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .empty-state {
   color: var(--muted);
   border: 1px dashed color-mix(in srgb, var(--border) 88%, transparent);
