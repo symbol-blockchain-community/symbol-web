@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as fs from 'fs';
 import matter from 'gray-matter';
 import { marked } from 'marked';
@@ -360,6 +361,15 @@ function renderLinkRelationTags(pagePath: string, alternatePaths: AlternatePathM
 
 function renderMarkdownAlternateLink(pagePath: string): string {
   return `<link rel="alternate" type="text/markdown" href="${escapeHtml(toSiteUrl(pagePath))}" />`;
+}
+
+if (!fs.existsSync(CSS_SOURCE)) {
+  throw new Error('CSS not found. Run `npm run build:css` first.');
+}
+const CSS_VERSION: string = createHash('sha256').update(fs.readFileSync(CSS_SOURCE)).digest('hex').slice(0, 12);
+
+function renderStylesheet(root: string): string {
+  return `<link rel="stylesheet" href="${root}css/output.css?v=${CSS_VERSION}" />`;
 }
 
 function renderPwaHeadTags(depth: number): string {
@@ -1281,7 +1291,7 @@ function renderHomePage(
     type: 'website',
   })}
   ${renderLinkRelationTags(pagePath, alternatePaths)}
-  <link href="${root}css/output.css" rel="stylesheet" />
+  ${renderStylesheet(root)}
   ${renderAdsenseScriptTag()}
 </head>
 <body>
@@ -1437,7 +1447,7 @@ function renderCategoryPage(locale: Locale, i18n: I18n, category: Category, arti
     type: 'website',
   })}
   ${renderLinkRelationTags(pagePath, alternatePaths)}
-  <link href="${root}css/output.css" rel="stylesheet" />
+  ${renderStylesheet(root)}
   ${renderAdsenseScriptTag()}
 </head>
 <body>
@@ -1502,7 +1512,7 @@ function renderArticlePage(locale: Locale, i18n: I18n, category: Category, artic
   })}
   ${renderLinkRelationTags(pagePath, alternatePaths)}
   ${renderMarkdownAlternateLink(markdownPagePath)}
-  <link href="${root}css/output.css" rel="stylesheet" />
+  ${renderStylesheet(root)}
   ${renderAdsenseScriptTag()}
 </head>
 <body>
@@ -1560,7 +1570,7 @@ function renderStaticPage(locale: Locale, i18n: I18n, page: StaticPage): string 
   })}
   ${renderLinkRelationTags(pagePath, alternatePaths)}
   ${renderPwaHeadTags(depth)}
-  <link rel="stylesheet" href="${root}css/output.css" />
+  ${renderStylesheet(root)}
   ${renderAdsenseScriptTag()}
 </head>
 <body>
@@ -1688,10 +1698,6 @@ function buildLocale(locale: Locale): void {
 
 function buildSite(): void {
   console.log('Building static site...');
-
-  if (!fs.existsSync(CSS_SOURCE)) {
-    throw new Error('CSS not found. Run `npm run build:css` first.');
-  }
 
   if (!fs.existsSync(ASSETS_SOURCE)) {
     throw new Error('Assets folder is missing. Expected static-site/assets.');
