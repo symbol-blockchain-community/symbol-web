@@ -1523,9 +1523,7 @@ function renderArticlePage(locale: Locale, i18n: I18n, category: Category, artic
           <div class="article-meta">${escapeHtml(categoryTitleMap[category])}${articleDate ? ` · ${escapeHtml(articleDate)}` : ''}</div>
           <h1>${escapeHtml(article.title)}</h1>
           <p class="page-description">${escapeHtml(article.description)}</p>
-          <div class="article-header-actions">
-            <a class="btn article-markdown-link" href="${escapeHtml(markdownHref)}">${escapeHtml(ui.openMarkdown)}</a>
-          </div>
+          <a class="article-markdown-link" href="${escapeHtml(markdownHref)}">${escapeHtml(ui.openMarkdown)}</a>
         </div>
       </div>
       ${renderArticleShareCard(ui, article.title)}
