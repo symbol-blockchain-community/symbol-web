@@ -1022,7 +1022,10 @@ function renderHeader(locale: Locale, i18n: I18n, depth: number): string {
   return `<header class="site-header">
   <div class="container site-header-inner">
     <a class="brand" href="${localeIndexPath(locale, depth)}">
-      <img src="${root}assets/symbol-logo-dark.webp" alt="Symbol" />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="${root}assets/symbol-logo.webp" />
+        <img src="${root}assets/symbol-logo-dark.webp" alt="Symbol" />
+      </picture>
     </a>
     <div class="header-actions">
       <details class="lang-switch">

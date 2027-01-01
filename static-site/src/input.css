@@ -75,6 +75,12 @@ img {
   backdrop-filter: blur(12px);
 }
 
+@media (prefers-color-scheme: dark) {
+  .site-header-inner {
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+  }
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
