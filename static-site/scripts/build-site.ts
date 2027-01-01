@@ -840,16 +840,33 @@ function renderMarkdown(markdown: string, depth: number): string {
   const parsed = marked.parse(markdown, { gfm: true, breaks: false });
   const html = typeof parsed === 'string' ? parsed : '';
 
-  return sanitizeHtml(html, {
+  const headingStack: number[] = [];
+  const sanitized: string = sanitizeHtml(html, {
     allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'del']),
     allowedAttributes: {
       ...sanitizeHtml.defaults.allowedAttributes,
       a: ['href', 'target', 'rel'],
       img: ['src', 'alt', 'loading', 'decoding'],
       code: ['class'],
+      ol: ['start'],
     },
     allowedSchemes: ['http', 'https', 'mailto', 'tel', 'data'],
     transformTags: {
+      ol: (tagName, attribs): sanitizeHtml.Tag => ({
+        tagName,
+        attribs: /^-?\d+$/.test(attribs.start) ? { start: attribs.start } : {},
+      }),
+      '*': (tagName, attribs) => {
+        if (!/^h[1-6]$/.test(tagName)) return { tagName, attribs };
+
+        // The page title owns h1. Count actual ancestors to close gaps in source ranks.
+        const rank: number = Number(tagName[1]);
+        while (headingStack.length && headingStack[headingStack.length - 1] >= rank) {
+          headingStack.pop();
+        }
+        headingStack.push(rank);
+        return { tagName: `h${Math.min(headingStack.length + 1, 6)}`, attribs };
+      },
       a: (_tagName, attribs) => {
         const href = resolveAssetPath(attribs.href, depth);
         const safeAttribs: Record<string, string> = {};
@@ -881,6 +898,10 @@ function renderMarkdown(markdown: string, depth: number): string {
       },
     },
   });
+
+  return sanitized
+    .replace(/<table>/g, '<div class="table-scroll" tabindex="0"><table>')
+    .replace(/<\/table>/g, '</table></div>');
 }
 
 function removeDirectory(dirPath: string): void {
@@ -1072,18 +1093,33 @@ function renderFooter(locale: Locale, i18n: I18n, depth: number): string {
 </footer>`;
 }
 
-function renderArticleCard(article: Article, href: string, locale: Locale, depth: number, delayClass: string = ''): string {
+function renderArticleDescription(article: Article, onCard: boolean): string {
+  const description: string = article.description.trim();
+  if (!description || description === article.title.trim()) return '';
+  return onCard
+    ? `<p>${escapeHtml(shortText(description, 120))}</p>`
+    : `<p class="page-description">${escapeHtml(description)}</p>`;
+}
+
+function renderArticleCard(
+  article: Article,
+  href: string,
+  locale: Locale,
+  depth: number,
+  delayClass: string,
+  heading: 'h2' | 'h3' | 'h4' = 'h3'
+): string {
   const image = resolveAssetPath(article.headerImage, depth);
   const cardMedia = image
-    ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(article.title)}" loading="lazy" decoding="async"/>`
+    ? `<img src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async"/>`
     : '<div class="article-placeholder" aria-hidden="true"></div>';
 
   return `<a class="article-card reveal ${delayClass}" href="${href}">
   ${cardMedia}
   <div class="article-card-body">
     <div class="article-date">${escapeHtml(formatDate(article.publishedAt, locale))}</div>
-    <h3>${escapeHtml(article.title)}</h3>
-    <p>${escapeHtml(shortText(article.description, 120))}</p>
+    <${heading}>${escapeHtml(article.title)}</${heading}>
+    ${renderArticleDescription(article, true)}
   </div>
 </a>`;
 }
@@ -1092,11 +1128,7 @@ function renderArticleShareCard(ui: UiText, articleTitle: string): string {
   return `<section class="article-share-card reveal delay-1"
         data-share-panel
         data-share-title="${escapeHtml(articleTitle)}">
-        <div class="article-share-head">
-          <div>
-            <h2 class="article-share-title">${escapeHtml(ui.shareHeading)}</h2>
-          </div>
-        </div>
+        <h2 class="article-share-title">${escapeHtml(ui.shareHeading)}</h2>
         <div class="article-share-actions">
           <button class="share-action share-action-native" type="button" data-share-action="native" data-network="native" aria-label="${escapeHtml(ui.shareNative)}">${renderNativeShareIcon()}<span class="sr-only">${escapeHtml(ui.shareNative)}</span></button>
           <button class="share-action" type="button" data-share-action="x" data-network="x" aria-label="${escapeHtml(ui.shareOnX)}">${renderShareIcon('x')}<span class="sr-only">${escapeHtml(ui.shareOnX)}</span></button>
@@ -1266,7 +1298,8 @@ function renderHomePage(
         localeScopedPath(locale, depth, `community/${encodeURIComponent(article.slug)}.html`),
         locale,
         depth,
-        `delay-${index % 4}`
+        `delay-${index % 4}`,
+        'h4'
       )
     )
     .join('');
@@ -1307,6 +1340,7 @@ function renderHomePage(
             <a class="btn btn-secondary" href="https://docs.symbol.dev/" target="_blank" rel="noopener">${escapeHtml(
               text(i18n, 'title_button2', ui.openDocs)
             )}</a>
+            <a class="news-jump" href="#news">${escapeHtml(ui.latestNews)}</a>
           </div>
         </div>
       </div>
@@ -1340,10 +1374,7 @@ function renderHomePage(
     <section id="news" class="section section-alt">
       <div class="container">
         <div class="section-head">
-          <div>
-            <h2 class="section-title">${escapeHtml(text(i18n, 'news_title', ui.latestNews))}</h2>
-            <p class="section-description">${escapeHtml(text(i18n, 'meta_page_description', heroDescription))}</p>
-          </div>
+          <h2 class="section-title">${escapeHtml(text(i18n, 'news_title', ui.latestNews))}</h2>
           <a class="section-link" href="${localeScopedPath(locale, depth, 'news/')}">${ui.viewAll}</a>
         </div>
         <div class="article-grid">${newsCards || '<div class="empty-state">No news yet.</div>'}</div>
@@ -1421,7 +1452,14 @@ function renderCategoryPage(locale: Locale, i18n: I18n, category: Category, arti
 
   const cards = articles
     .map((article, index) =>
-      renderArticleCard(article, localeScopedPath(locale, depth, `${category}/${encodeURIComponent(article.slug)}.html`), locale, depth, `delay-${index % 4}`)
+      renderArticleCard(
+        article,
+        localeScopedPath(locale, depth, `${category}/${encodeURIComponent(article.slug)}.html`),
+        locale,
+        depth,
+        `delay-${index % 4}`,
+        'h2'
+      )
     )
     .join('');
   const pageTitle = `${categoryTitleMap[category]} | ${text(i18n, 'meta_page_title', 'Symbol Community')}`;
@@ -1522,14 +1560,14 @@ function renderArticlePage(locale: Locale, i18n: I18n, category: Category, artic
         <div class="article-header">
           <div class="article-meta">${escapeHtml(categoryTitleMap[category])}${articleDate ? ` · ${escapeHtml(articleDate)}` : ''}</div>
           <h1>${escapeHtml(article.title)}</h1>
-          <p class="page-description">${escapeHtml(article.description)}</p>
+          ${renderArticleDescription(article, false)}
           <a class="article-markdown-link" href="${escapeHtml(markdownHref)}">${escapeHtml(ui.openMarkdown)}</a>
         </div>
       </div>
-      ${renderArticleShareCard(ui, article.title)}
       <article class="markdown-body reveal delay-2">
         ${bodyHtml}
       </article>
+      ${renderArticleShareCard(ui, article.title)}
     </div>
   </main>
   ${renderFooter(locale, i18n, depth)}
